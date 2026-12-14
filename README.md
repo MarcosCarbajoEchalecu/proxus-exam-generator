@@ -108,4 +108,4 @@ proxus-exam-generator/
 
 ## Licencia
 
-No se especifica licencia: el repositorio no tiene fichero `LICENSE`.
+MIT. Consulta el fichero [LICENSE](LICENSE).
