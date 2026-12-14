@@ -1,158 +1,108 @@
-# Generador de Exámenes con Anclaje Documental Estricto y Telemetría de Coste
-### Demo técnica para PROXUS — construida por Marcos Carbajo Echalecu 
+<div align="center">
 
-> Demo en vivo: `https://TU-URL.streamlit.app` (rellenar tras despliegue)
+# Generador de exámenes PROXUS
 
----
+**Cada pregunta lleva una cita literal. El código comprueba que está en el texto.**
 
-## 1. Por qué existe esta demo
+Demo para PROXUS. Pegas apuntes y salen preguntas tipo test. `generator._verificar_cita` busca la cita como subcadena del texto fuente. La misma llamada mide tiempo y tokens y los compara entre GPT-4o-mini, Claude Haiku y Claude Sonnet.
 
-Lara sirve a más de 220.000 estudiantes universitarios con picos de uso
-extremos en época de exámenes. En ese contexto, cualquier feature de
-generación de contenido pedagógico con LLMs tiene **tres riesgos de negocio
-simultáneos**, no solo uno técnico:
+[Cómo funciona](#how-it-works) · [Arranque](#getting-started) · [Comandos](#commands) · [Avisar un fallo](https://github.com/MarcosCarbajoEchalecu/proxus-exam-generator/issues)
 
-1. **Riesgo de confianza**: si un examen generado por IA inventa un dato que
-   no está en los apuntes del estudiante, el producto pierde credibilidad
-   académica de forma instantánea e irreversible.
-2. **Riesgo de margen**: en un pico de examen con miles de peticiones
-   concurrentes, la elección de modelo (y del diseño del prompt) puede
-   suponer una diferencia de **10x-20x en factura de inferencia** para
-   exactamente el mismo output percibido por el usuario.
-3. **Riesgo de UX bajo carga**: si el sistema no degrada con elegancia
-   (claves inválidas, rate limits, timeouts) durante el pico de mayor tráfico
-   del año académico, el coste no es solo económico sino reputacional.
-
-Esta demo ataca los tres a la vez, con código real y medible, no con
-diapositivas.
+</div>
 
 ---
 
-## 2. Qué resuelve cada pieza (mapeado a los tres retos del enunciado)
+## Why
 
-### 2.1 Generación pedagógica con distractores de calidad
-El prompt de sistema (`generator.py`) no pide "genera preguntas": pide
-explícitamente que cada distractor represente **un error conceptual real y
-común del estudiante** (confusión entre conceptos similares, inversión
-causa-efecto, mezcla de mecanismos parecidos). Esto es lo que separa un
-test-generator genérico de una herramienta que un profesor universitario
-firmaría.
+Un examen generado que cita una frase que no está en los apuntes no sirve en un aula. Pedirle al modelo que «no invente» no basta: la cita hay que comprobarla fuera del modelo.
 
-### 2.2 Anclaje documental estricto (cero alucinaciones)
-Este es el punto más importante desde el punto de vista de producto, y es
-donde la mayoría de demos de "IA generativa educativa" fallan:
+Esta demo hace esa comprobación en código y, en la misma pantalla, enseña lo que costó la llamada y lo que costaría con otros dos modelos.
 
-- **No basta con pedirle al LLM que "no invente"**. Los LLMs alucinan citas
-  con total confianza aunque se les prohíba expresamente.
-- La solución aquí es **arquitectónica, no solo de prompting**: cada
-  pregunta debe devolver un campo `cita_textual_literal` (forzado por el
-  esquema Pydantic `PreguntaExamen`), y **el código —no el modelo— verifica
-  por substring exacto** (`generator._verificar_cita`) que esa cita existe
-  realmente, palabra por palabra, en el texto que subió el estudiante.
-- Si la cita no se puede verificar, **la pregunta no se descarta
-  silenciosamente**: se muestra igualmente marcada como "🔴 no verificada".
-  Esto es una decisión de producto deliberada: en un contexto educativo,
-  ocultar el fallo es peor que mostrarlo con transparencia. Permite además
-  medir en producción qué % de preguntas pasan la verificación como métrica
-  de calidad del prompt a lo largo del tiempo (una métrica que Lara podría
-  llevar a un dashboard interno).
+## How It Works
 
-### 2.3 Telemetría de inferencia y comparativa de coste a escala
-- Los tokens **no se estiman**: se extraen de `usage_metadata` /
-  `response_metadata` de la respuesta real del proveedor. Solo si el
-  proveedor no los devolviera (caso no esperado con OpenAI), se cae a una
-  estimación con `tiktoken` marcada explícitamente como tal en la UI.
-- La comparativa entre **GPT-4o-mini, Claude 3.5 Haiku y Claude 3.5 Sonnet**
-  aplica el **mismo recuento real de tokens de la llamada ejecutada** a las
-  tarifas publicadas de cada proveedor. Esto es intencional: aísla la
-  variable de precio del proveedor de la variable de verbosidad del modelo,
-  para que la comparación sea honesta y no una elección sesgada hacia el
-  modelo "ganador".
-- Se proyecta el coste a un volumen configurable (por defecto, **50.000
-  exámenes concurrentes**, el escenario de un pico real de época de
-  exámenes).
-
----
-
-## 3. El ahorro del ~90%: de dónde sale exactamente
-
-Con tarifas públicas por 1M de tokens (input / output):
-
-| Modelo | Proveedor | Input | Output |
-|---|---|---|---|
-| GPT-4o-mini | OpenAI | $0.150 | $0.600 |
-| Claude 3.5 Haiku | Anthropic | $0.80 | $4.00 |
-| Claude 3.5 Sonnet | Anthropic | $3.00 | $15.00 |
-
-Para una carga de trabajo representativa de este generador (prompt largo
-por el texto fuente + 5 preguntas estructuradas de salida), **GPT-4o-mini
-resulta entre 5x y 25x más barato por examen** que Sonnet, dependiendo de la
-proporción prompt/completion real de cada tirada — la propia app calcula el
-porcentaje exacto de ahorro en cada ejecución, en vivo, en lugar de dar una
-cifra fija de marketing.
-
-**La palanca de negocio no es "usar el modelo más barato siempre"**, es:
-
-> Construir la arquitectura para que **cambiar de modelo sea una línea de
-> configuración**, no una reescritura. Así, el equipo de PROXUS puede usar
-> Haiku o Sonnet en tareas donde el razonamiento pedagógico sea más exigente
-> (ej. feedback abierto, corrección de ensayos) y GPT-4o-mini en tareas de
-> alto volumen y baja ambigüedad como este generador de tipo test — sin
-> bloquear la decisión a un solo proveedor.
-
-Esto es exactamente el tipo de decisión de ingeniería de producto que
-protege el margen operativo en el pico de tráfico de exámenes, que es
-cuando el coste de inferencia se dispara justo a la vez que sube la
-exigencia de disponibilidad.
-
----
-
-## 4. Decisiones de arquitectura relevantes para el equipo de PROXUS
-
-- **Salida estructurada vía Pydantic + `with_structured_output`**, no
-  parsing de texto libre con regex. Esto elimina una clase entera de bugs de
-  producción (JSON malformado, campos faltantes) y es directamente
-  extensible a otros tipos de contenido pedagógico (resúmenes, flashcards,
-  feedback de ensayos) sin cambiar el patrón.
-- **Errores de proveedor traducidos a mensajes de negocio**, nunca trazas de
-  Python: `AuthenticationError`, `RateLimitError`, `APIConnectionError` se
-  capturan y se convierten en `ErrorGeneracion` con texto apto para el
-  usuario final. En un pico de examen con miles de estudiantes concurrentes,
-  esto es lo que evita que un rate limit se convierta en un ticket de
-  soporte masivo.
-- **Desacoplamiento total de credenciales** (`_resolver_api_key`): funciona
-  igual en local (`.env`), en producción (Secrets de Streamlit Cloud) o con
-  clave aportada por el propio usuario en la UI — el mismo patrón que
-  necesitaría cualquier feature de Lara que se despliegue en varios entornos.
-- **Validación de anclaje separada de la generación**: `_verificar_cita` es
-  una función pura, testeable de forma aislada (ver `generator.py`), lo cual
-  significa que el umbral de "qué cuenta como verificado" puede ajustarse o
-  reforzarse sin tocar el prompt ni volver a entrenar nada.
-
----
-
-## 5. Cómo correrlo
-
-Ver `SETUP_WINDOWS.md` (entorno), `VALIDACION_LOCAL.md` (checklist de
-pruebas) y `DESPLIEGUE.md` (GitHub + Streamlit Cloud).
-
-```powershell
-streamlit run app.py --server.port 8501
+```text
+Apuntes → OpenRouter (salida estructurada) → cita_textual_literal → _verificar_cita → UI
 ```
 
----
+1. **Entrada** — Streamlit (`app.py`) pide un texto de al menos 150 caracteres. Hay un ejemplo de fisiología muscular.
+2. **Generación** — `generar_examen` llama a OpenRouter (`https://openrouter.ai/api/v1`) con el id del modelo elegido. Por defecto, 5 preguntas. El esquema Pydantic exige `cita_textual_literal` en cada una.
+3. **Comprobación** — `_verificar_cita` normaliza espacios y exige que la cita (mínimo 10 caracteres) sea subcadena del texto. Si falla, la pregunta se muestra igual, marcada como no verificada.
+4. **Telemetría** — latencia y tokens salen de `usage_metadata` de la respuesta. Si el proveedor no los manda, estima con tiktoken y lo marca. La comparativa aplica ese recuento a las tarifas de los tres modelos. No es una segunda llamada.
 
-## 6. Siguientes pasos si esto fuera a producción en Lara
+Tarifas en `pricing.py`, USD por 1M de tokens (entrada / salida):
 
-1. **Dashboard agregado de coste por feature**, no solo por llamada:
-   loggear cada `TelemetriaLlamada` a un almacén (ej. tabla en Postgres) para
-   ver coste real diario/semanal desagregado por feature y por modelo.
-2. **Selector automático de modelo por complejidad del texto de entrada**
-   (longitud, densidad de tecnicismos) en lugar de un modelo fijo por
-   feature, para no pagar precio de Sonnet en apuntes triviales.
-3. **Cacheo de generación por hash del texto fuente**, ya que en época de
-   exámenes es habitual que cientos de estudiantes de la misma asignatura
-   suban fragmentos idénticos de los mismos apuntes compartidos.
-4. **Test de regresión de calidad de distractores** con un set fijo de
-   apuntes de referencia, para detectar si un cambio de prompt o de modelo
-   degrada la calidad pedagógica antes de que lo note un usuario real.
+- **GPT-4o-mini** — 0,150 / 0,600. Id OpenRouter: `openai/gpt-4o-mini`.
+- **Claude 3.5 Haiku** — 0,80 / 4,00. Id: `anthropic/claude-3.5-haiku`.
+- **Claude 3.5 Sonnet** — 3,00 / 15,00. Id: `anthropic/claude-3.5-sonnet`.
+
+El tipo de cambio del código es 0,92 EUR por USD. La proyección por defecto de la interfaz es 50.000 exámenes.
+
+## Features
+
+- **Cita obligatoria** en el esquema de cada pregunta.
+- **Verificación por código**, no por el modelo. La pregunta no verificada se ve, no se oculta.
+- **Tres modelos** elegibles en la barra lateral; todos pasan por OpenRouter.
+- **Telemetría de la llamada real** — tiempo, tokens de entrada y de salida, y coste proyectado.
+- **Clave de tres sitios** — campo de la UI, variable `OPENAI_API_KEY` o secret de Streamlit Cloud.
+
+## Stack
+
+- [**Streamlit**](https://streamlit.io/) - Interfaz (`streamlit==1.39.0`). `runtime.txt` fija Python 3.11.
+- [**Pydantic**](https://docs.pydantic.dev/) - Esquema `PreguntaExamen` con la cita literal.
+- [**LangChain**](https://www.langchain.com/) - Cliente `ChatOpenAI` apuntando a OpenRouter.
+- [**OpenRouter**](https://openrouter.ai/) - Un endpoint para GPT-4o-mini, Claude 3.5 Haiku y Claude 3.5 Sonnet.
+- [**tiktoken**](https://github.com/openai/tiktoken) - Estimación de tokens solo si falta la metadata.
+
+## Getting Started
+
+`SETUP_WINDOWS.md` crea el entorno con Python 3.13. `runtime.txt` declara 3.11 para Streamlit Cloud. Sirve cualquiera de las dos si las ruedas de `requirements.txt` instalan.
+
+```bash
+python -m venv venv
+source venv/bin/activate          # Windows: .\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+
+# La clave de OpenRouter va en OPENAI_API_KEY.
+# Local: copia .env.example a .env. Cloud: .streamlit/secrets.toml.example
+streamlit run app.py
+```
+
+Abre [localhost:8501](http://localhost:8501). También puedes pegar la clave en la barra lateral; no se guarda en el repo. El despliegue en Streamlit Community Cloud está en `DESPLIEGUE.md` (archivo principal `app.py`, secret `OPENAI_API_KEY`).
+
+## Commands
+
+| Command | Action |
+| --- | --- |
+| `python -m pip install -r requirements.txt` | Instala las dependencias fijadas |
+| `streamlit run app.py` | Arranca la demo |
+| `python -c "import streamlit, langchain_openai, pydantic, tiktoken"` | Comprueba el entorno, como en `SETUP_WINDOWS.md` |
+
+## Project Structure
+
+```text
+proxus-exam-generator/
+├── app.py                       # UI Streamlit y telemetría en pantalla
+├── generator.py                 # Llamada a OpenRouter y _verificar_cita
+├── schemas.py                   # PreguntaExamen y cita_textual_literal
+├── pricing.py                   # Tarifas y proyección de coste
+├── ejemplo_texto.py             # Apuntes de ejemplo
+├── requirements.txt
+├── runtime.txt                  # Python 3.11
+├── .env.example                 # OPENAI_API_KEY
+├── .streamlit/
+│   ├── config.toml
+│   └── secrets.toml.example
+├── SETUP_WINDOWS.md
+├── VALIDACION_LOCAL.md
+└── DESPLIEGUE.md
+```
+
+## Author
+
+**Marcos Carbajo Echalecu** · [LinkedIn](https://www.linkedin.com/in/marcos-carbajo) · [Portfolio](https://marcoscarbajoechalecu.github.io/Portfolio/)
+
+- **GitHub:** [@MarcosCarbajoEchalecu](https://github.com/MarcosCarbajoEchalecu)
+
+## License
+
+Sin licencia definida
