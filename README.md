@@ -6,19 +6,19 @@
 
 Demo para PROXUS. Pegas apuntes y salen preguntas tipo test. `generator._verificar_cita` busca la cita como subcadena del texto fuente. La misma llamada mide tiempo y tokens y los compara entre GPT-4o-mini, Claude Haiku y Claude Sonnet.
 
-[Cómo funciona](#how-it-works) · [Arranque](#getting-started) · [Comandos](#commands) · [Avisar un fallo](https://github.com/MarcosCarbajoEchalecu/proxus-exam-generator/issues)
+[Probar la demo](https://proxus-marcos-demo.streamlit.app/) · [Cómo funciona](#cómo-funciona) · [Primeros pasos](#primeros-pasos) · [Comandos](#comandos) · [Avisar un fallo](https://github.com/MarcosCarbajoEchalecu/proxus-exam-generator/issues)
 
 </div>
 
 ---
 
-## Why
+## Por qué
 
 Un examen generado que cita una frase que no está en los apuntes no sirve en un aula. Pedirle al modelo que «no invente» no basta: la cita hay que comprobarla fuera del modelo.
 
 Esta demo hace esa comprobación en código y, en la misma pantalla, enseña lo que costó la llamada y lo que costaría con otros dos modelos.
 
-## How It Works
+## Cómo funciona
 
 ```text
 Apuntes → OpenRouter (salida estructurada) → cita_textual_literal → _verificar_cita → UI
@@ -37,7 +37,7 @@ Tarifas en `pricing.py`, USD por 1M de tokens (entrada / salida):
 
 El tipo de cambio del código es 0,92 EUR por USD. La proyección por defecto de la interfaz es 50.000 exámenes.
 
-## Features
+## Funcionalidades
 
 - **Cita obligatoria** en el esquema de cada pregunta.
 - **Verificación por código**, no por el modelo. La pregunta no verificada se ve, no se oculta.
@@ -53,7 +53,7 @@ El tipo de cambio del código es 0,92 EUR por USD. La proyección por defecto de
 - [**OpenRouter**](https://openrouter.ai/) - Un endpoint para GPT-4o-mini, Claude 3.5 Haiku y Claude 3.5 Sonnet.
 - [**tiktoken**](https://github.com/openai/tiktoken) - Estimación de tokens solo si falta la metadata.
 
-## Getting Started
+## Primeros pasos
 
 `SETUP_WINDOWS.md` crea el entorno con Python 3.13. `runtime.txt` declara 3.11 para Streamlit Cloud. Sirve cualquiera de las dos si las ruedas de `requirements.txt` instalan.
 
@@ -69,7 +69,7 @@ streamlit run app.py
 
 Abre [localhost:8501](http://localhost:8501). También puedes pegar la clave en la barra lateral; no se guarda en el repo. El despliegue en Streamlit Community Cloud está en `DESPLIEGUE.md` (archivo principal `app.py`, secret `OPENAI_API_KEY`).
 
-## Commands
+## Comandos
 
 | Command | Action |
 | --- | --- |
@@ -77,7 +77,7 @@ Abre [localhost:8501](http://localhost:8501). También puedes pegar la clave en 
 | `streamlit run app.py` | Arranca la demo |
 | `python -c "import streamlit, langchain_openai, pydantic, tiktoken"` | Comprueba el entorno, como en `SETUP_WINDOWS.md` |
 
-## Project Structure
+## Estructura del proyecto
 
 ```text
 proxus-exam-generator/
@@ -89,6 +89,9 @@ proxus-exam-generator/
 ├── requirements.txt
 ├── runtime.txt                  # Python 3.11
 ├── .env.example                 # OPENAI_API_KEY
+├── .github/
+│   ├── workflows/despertar-demo.yml  # Visita la demo cada 6 h
+│   └── scripts/despertar_demo.py    # La despierta si Streamlit la ha dormido
 ├── .streamlit/
 │   ├── config.toml
 │   └── secrets.toml.example
@@ -97,12 +100,12 @@ proxus-exam-generator/
 └── DESPLIEGUE.md
 ```
 
-## Author
+## Autor
 
 **Marcos Carbajo Echalecu** · [LinkedIn](https://www.linkedin.com/in/marcos-carbajo) · [Portfolio](https://marcoscarbajoechalecu.github.io/Portfolio/)
 
 - **GitHub:** [@MarcosCarbajoEchalecu](https://github.com/MarcosCarbajoEchalecu)
 
-## License
+## Licencia
 
-Sin licencia definida
+No se especifica licencia: el repositorio no tiene fichero `LICENSE`.
